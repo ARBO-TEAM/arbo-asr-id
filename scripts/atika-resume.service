@@ -1,0 +1,11 @@
+[Unit]
+Description=Atika88 copy to Linux-native disk (resumable)
+
+[Service]
+Type=oneshot
+ExecStart=/mnt/e/test/test-asr/scripts/wsl_copy_resume.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,31 @@
+# Virtual environments and caches
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Agent / IDE local state
+.claude/
+.claude-flow/
+.vscode/
+.idea/
+
+# Large model weights, archives, and datasets (host on Hugging Face, not Git)
+checkpoints/
+data/
+*.cact
+*.safetensors
+*.bin
+*.pt
+*.npz
+*.wav
+*.mp3
+*.flac
+*.tar
+*.tar.gz
+*.zip
+*.jsonl
+*.log
+*.tsv

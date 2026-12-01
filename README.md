@@ -1,0 +1,96 @@
+# Whistle Indonesian ASR
+
+Indonesian-first adaptation of [Cactus-Compute/whistle](https://huggingface.co/Cactus-Compute/whistle), an ultra-lightweight (~29 MB W4A8 quantized) on-device speech recognition model designed for low-latency CPU and edge inference.
+
+## Highlights
+
+- **Edge-ready footprint**: 29.35 MB `.cact` archive (W4A8 quantized), ~39 ms average TTFT and ~478 decode tokens/sec on CPU.
+- **Full end-to-end QAT adaptation**: Unlocks all 116 tensors (55.15M parameters, including Engram lookup tables, Conformer pointwise convolutions, Hadamard MLPs, and embeddings) with streaming audio loading for 50–200+ hour corpora.
+- **Indonesian-first design**: Preserves the original `whistle.cact` (16.9 MB) unchanged for pure English while specializing a dedicated Indonesian checkpoint for general Indonesian speech and Indonesian–English UMKM code-switching via runtime keyword biasing.
+
+## Benchmark Progression
+
+All runtime metrics were measured through the compiled `.cact` C++ engine on CPU using `whisper_normalizer.basic.BasicTextNormalizer` ([scripts/evaluate.py](scripts/evaluate.py)) on held-out development sets (final test splits remain sealed).
+
+| Model | Training Setup | CV27 Dev (350) WER / CER | FLEURS Val (350) WER / CER | UMKM TTS (50) WER | UMKM + 39 Keywords WER |
+| --- | --- | --- | --- | --- | --- |
+| Baseline (`cv27-id-stage4`) | 16.7h, LoRA r8, lr 3e-5, 1 ep/stage | 64.33% / — | 60.46% / — | 70.64% | — |
+| Exp 1 (`whistle-id-exp1-r64`) | 16.7h (CV27 + FLEURS), LoRA r64, lr 5e-4, 6 ep | 46.62% / 15.11% | 40.72% / 13.98% | 62.65% | 60.07% |
+| Exp 3 (`whistle-id-exp3-fullft`) | 16.7h, Full-FT 55.15M, lr 1e-4, best ep4 | 48.80% / 14.71% | 44.21% / 13.18% | 64.00% | 58.72% |
+| Option A (`whistle-id-optA-67h`) | 66.7h (50h LEMAS + 16.7h CV27/FLEURS), Full-FT, best ep2 | 33.10% / 10.37% | 31.21% / 10.52% | 61.43% | 57.25% |
+| **Option B (`whistle-id-optB-200h`)** | **200h LEMAS (A100, resumed from Opt A), Full-FT, 2 ep** | **30.44% / 9.35%** | **27.67% / 10.42%** | **60.20%** | **56.88%** |
+
+> Note on UMKM TTS (50) WER: Reference transcripts use written symbols (`Rp 15.500`, `500gr`, `20%`) while the audio speaks full Indonesian words (`lima belas ribu lima ratus rupiah`, `lima ratus gram`, `dua puluh persen`). Spoken-word accuracy on cashier and pricing prompts is substantially higher than raw written-form WER reflects.
+
+## Quickstart (CPU Inference)
+
+Install the Cactus runtime:
+
+```bash
+pip install cactus-compute
+```
+
+Transcribe an Indonesian WAV file on CPU, optionally passing domain keywords from [configs/umkm_keywords.txt](configs/umkm_keywords.txt):
+
+```python
+from pathlib import Path
+from cactus.agent.whistle import Whistle
+
+model = Whistle(weights="whistle-id-optB-200h.cact")
+keywords = [k.strip() for k in Path("configs/umkm_keywords.txt").read_text(encoding="utf-8").splitlines() if k.strip()]
+
+result = model.transcribe("sample.wav", language="id", keywords=keywords)
+print(result["text"])
+print(f"TTFT: {result['ttft_ms']} ms | Speed: {result['decode_tps']} tok/s")
+```
+
+## Training & Reproduction
+
+### Local GPU (Streaming Full Fine-Tuning)
+
+Tested on RTX 5060 Ti 16 GB (WSL2 Ubuntu, Python 3.12, JAX 0.12, Flax 0.12.12, CUDA 13):
+
+```bash
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+python scripts/train_whistle_streaming.py \
+  --train data/pilot/lemas-50h/train.jsonl data/pilot/cv27-id/mixed-id-fleurs-corrected.jsonl \
+  --val data/pilot/cv27-id/dev-350.jsonl \
+  --out-weights data/results/whistle-id-fullft.safetensors \
+  --out-cact data/results/whistle-id-fullft.cact \
+  --epochs 3 \
+  --batch-size 8 \
+  --lr 1.5e-4
+```
+
+### Google Colab (A100 / L4 — 200h Scale)
+
+Use [whistle_optB_200h_colab.ipynb](whistle_optB_200h_colab.ipynb) to stream 200 hours of word-aligned Indonesian speech (`LEMAS-Project/LEMAS-Dataset-train`, confidence >= 0.90), resume from an existing full `.safetensors` checkpoint, and export both `.safetensors` and `.cact` directly to Google Drive.
+
+### Evaluation & Tests
+
+Run unit tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Score a JSONL prediction file:
+
+```bash
+python scripts/evaluate.py path/to/predictions.jsonl
+python scripts/evaluate.py path/to/predictions.jsonl --cer
+```
+
+## Repository Layout
+
+- `scripts/`: Data preparation, streaming full fine-tuning (`train_whistle_streaming.py`), transcription (`transcribe.py`), and WER/CER evaluation (`evaluate.py`).
+- `configs/`: Runtime keyword lists (`umkm_keywords.txt`) for Aho-Corasick domain biasing.
+- `docs/`: Architecture plan ([docs/PLAN.md](docs/PLAN.md)), Indonesian-first strategy ([docs/INDONESIAN_FIRST.md](docs/INDONESIAN_FIRST.md)), dataset notes ([docs/DATASETS.md](docs/DATASETS.md)), and experiment logs ([docs/TRAINING_RESULTS.md](docs/TRAINING_RESULTS.md)).
+- `tests/`: Unit tests for corpus scoring and speaker-disjoint manifest preparation.
+- `whistle_optB_200h_colab.ipynb`: End-to-end 200-hour Colab training notebook.
+
+## Known Limitations & Roadmap
+
+- **Pure English**: This checkpoint is Indonesian-first. Use the base `Cactus-Compute/whistle` archive for pure English transcription.
+- **Number formatting (ITN)**: Spoken numbers are transcribed as Indonesian words; apply lightweight inverse text normalization in your application if structured currency/unit strings (`Rp 15.500`) are required.
+- **Next steps before Hugging Face release**: Add targeted Indonesian–English UMKM code-switching clips (1,000–3,000 utterances), run final sealed test-set evaluation, and publish the `.cact` and `.safetensors` weights with a complete Hugging Face Model Card.
