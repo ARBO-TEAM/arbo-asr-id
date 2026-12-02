@@ -86,7 +86,8 @@ python scripts/evaluate.py path/to/predictions.jsonl --cer
 ## Repository Layout
 
 - `scripts/`: Data preparation, streaming full fine-tuning (`train_whistle_streaming.py`), Indonesian ITN post-processing (`postprocess_id.py`), transcription (`transcribe.py`), and WER/CER evaluation (`evaluate.py`).
-- `web_demo/`: Zero-dependency LAN web demo (`server.py`, `index.html`) supporting browser microphone recording, audio file upload, ITN toggle, and live UMKM keyword biasing on CPU mini PCs.
+- `web_demo/`: Zero-dependency LAN server web demo (`server.py`, `index.html`) running inference on the host CPU.
+- `wasm_demo/`: 100% client-side WebAssembly ASR demo (`index.html`, `worker.js`, `itn_id.js`, `cactus.js`, `cactus.wasm`) running directly in the browser with Cache API caching and zero server compute cost.
 - `configs/`: Runtime keyword lists (`umkm_keywords.txt`) for Aho-Corasick domain biasing.
 - `docs/`: Architecture plan ([docs/PLAN.md](docs/PLAN.md)), Indonesian-first strategy ([docs/INDONESIAN_FIRST.md](docs/INDONESIAN_FIRST.md)), dataset notes ([docs/DATASETS.md](docs/DATASETS.md)), and experiment logs ([docs/TRAINING_RESULTS.md](docs/TRAINING_RESULTS.md)).
 - `tests/`: Unit tests for corpus scoring and speaker-disjoint manifest preparation.
