@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import argparse
+import array
 import base64
 import binascii
+import io
 import json
+import math
 import os
 import sys
 import tempfile
 import time
+import wave
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -97,11 +101,59 @@ def parse_transcribe_request(raw_body: bytes) -> TranscribeRequest:
     )
 
 
+_RMS_FLOOR = 0.0018
+_RMS_TARGET = 0.125
+_MAX_GAIN = 6.0
+_PEAK_CLAMP = 0.95
+
+
+def _normalize_wav_rms(wav_bytes: bytes) -> bytes:
+    try:
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf_in:
+            if wf_in.getsampwidth() != 2 or wf_in.getcomptype() != "NONE":
+                return wav_bytes
+            nchannels = wf_in.getnchannels()
+            framerate = wf_in.getframerate()
+            frames = wf_in.readframes(wf_in.getnframes())
+    except (wave.Error, EOFError, ValueError):
+        return wav_bytes
+
+    if not frames or len(frames) % 2 != 0:
+        return wav_bytes
+
+    samples = array.array("h")
+    samples.frombytes(frames)
+    if sys.byteorder != "little":
+        samples.byteswap()
+
+    rms = math.sqrt(sum(s * s for s in samples) / len(samples)) / 32768.0
+    if rms < _RMS_FLOOR or rms >= _RMS_TARGET:
+        return wav_bytes
+
+    gain = min(_RMS_TARGET / rms, _MAX_GAIN)
+    max_val = int(32768 * _PEAK_CLAMP)
+    out_samples = array.array(
+        "h",
+        (max(-max_val, min(max_val, int(round(s * gain)))) for s in samples),
+    )
+    if sys.byteorder != "little":
+        out_samples.byteswap()
+
+    out_buf = io.BytesIO()
+    with wave.open(out_buf, "wb") as wf_out:
+        wf_out.setnchannels(nchannels)
+        wf_out.setsampwidth(2)
+        wf_out.setframerate(framerate)
+        wf_out.writeframes(out_samples.tobytes())
+    return out_buf.getvalue()
+
+
 def run_transcription(state: ServerState, req: TranscribeRequest) -> dict[str, Any]:
     tmp_path: str | None = None
     try:
+        wav_bytes = _normalize_wav_rms(req.wav_bytes)
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-            tmp.write(req.wav_bytes)
+            tmp.write(wav_bytes)
             tmp_path = tmp.name
 
         t0 = time.perf_counter()

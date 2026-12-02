@@ -68,6 +68,66 @@ _ACRONYMS: dict[str, str] = {
     "vip": "VIP",
 }
 
+_NONWORD_PHRASE_CORRECTIONS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("tuh", "juribu"), "tujuh ribu"),
+    (("tuh", "ciribu"), "tujuh ribu"),
+    (("di", "cuba"), "dicoba"),
+    (("kudang", "garam"), "gudang garam"),
+)
+
+_NONWORD_WORD_CORRECTIONS: dict[str, str] = {
+    "pendera": "bendera",
+    "puku": "buku",
+    "punggos": "bungkus",
+    "punggus": "bungkus",
+    "bungus": "bungkus",
+    "kudang": "gudang",
+    "kudanggaran": "gudang garam",
+    "dicuba": "dicoba",
+    "nampelas": "enam belas",
+}
+
+_NONWORD_LOOKUP: dict[str, str] = {
+    **{" ".join(phrase): repl for phrase, repl in _NONWORD_PHRASE_CORRECTIONS},
+    **_NONWORD_WORD_CORRECTIONS,
+}
+
+_NONWORD_RE = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(
+        [
+            *[r"[ \t]+".join(re.escape(part) for part in phrase) for phrase, _ in _NONWORD_PHRASE_CORRECTIONS],
+            *[re.escape(word) for word in _NONWORD_WORD_CORRECTIONS],
+        ]
+    )
+    + r")(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def _preserve_case(src: str, replacement: str) -> str:
+    if src == src.upper() and src != src.lower():
+        return replacement.upper()
+    src_words = src.split()
+    rep_words = replacement.split()
+    if len(src_words) == len(rep_words):
+        return " ".join(
+            (rw[0].upper() + rw[1:]) if sw[0].isupper() else rw
+            for sw, rw in zip(src_words, rep_words)
+        )
+    if src[0].isupper():
+        return replacement[0].upper() + replacement[1:]
+    return replacement
+
+
+def _correct_nonwords(text: str) -> str:
+    def _replace(match: re.Match[str]) -> str:
+        raw = match.group(0)
+        key = " ".join(raw.lower().split())
+        return _preserve_case(raw, _NONWORD_LOOKUP[key])
+
+    return _NONWORD_RE.sub(_replace, text)
+
 
 @dataclass(frozen=True)
 class _ParsedNumber:
@@ -349,6 +409,7 @@ def normalize_id_itn(text: str) -> str:
     if not text:
         return text
 
+    text = _correct_nonwords(text)
     tokens = _TOKEN_RE.findall(text)
     result: list[str] = []
     i = 0

@@ -179,6 +179,52 @@ class PostprocessIdTest(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(normalize_id_itn(raw), expected)
 
+    def test_conservative_nonword_corrections(self):
+        cases = [
+            ("pendera merah putih", "bendera merah putih"),
+            ("Pendera merah putih", "Bendera merah putih"),
+            ("PENDERA", "BENDERA"),
+            ("baca puku baru", "baca buku baru"),
+            ("Puku tulis", "Buku tulis"),
+            ("beli dua punggos nasi", "beli 2 bungkus nasi"),
+            ("satu punggus rokok", "satu bungkus rokok"),
+            ("bungus plastik", "bungkus plastik"),
+            ("ambil di kudang belakang", "ambil di gudang belakang"),
+            ("rokok kudang garam satu", "rokok gudang garam satu"),
+            ("Kudang Garam", "Gudang Garam"),
+            ("kudanggaran filter", "gudang garam filter"),
+            ("Kudanggaran", "Gudang garam"),
+            ("di cuba dulu", "dicoba dulu"),
+            ("Di cuba dulu", "Dicoba dulu"),
+            ("boleh dicuba sekarang", "boleh dicoba sekarang"),
+            ("Dicuba lagi", "Dicoba lagi"),
+            ("tuh juribu rupiah", "Rp 7.000"),
+            ("dua puluh tuh juribu rupiah", "Rp 27.000"),
+            ("dua puluh tuh ciribu rupiah", "Rp 27.000"),
+            ("harga nampelas ribu rupiah", "harga Rp 16.000"),
+            ("diskon nampelas persen", "diskon 16%"),
+            ("Nampelas orang", "Enam belas orang"),
+            ("punggos, puku, pendera!", "bungkus, buku, bendera!"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_id_itn(raw), expected)
+
+    def test_valid_indonesian_words_untouched(self):
+        unchanged = [
+            "pukul delapan pagi",
+            "pendekar silat dari desa",
+            "bung karno dan kuda putih",
+            "kudanya berlari cepat",
+            "kudangnya sudah penuh",
+            "pukulan keras",
+            "dicubai",
+            "tuh\njuribu",
+        ]
+        for sentence in unchanged:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(normalize_id_itn(sentence), sentence)
+
     def test_cli_output(self):
         proc = subprocess.run(
             [

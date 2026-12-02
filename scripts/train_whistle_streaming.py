@@ -72,7 +72,7 @@ def decode_one(item):
     return samples, ids
 
 
-def make_batch(executor, batch_items, cfg):
+def make_batch(executor, batch_items, cfg, gain_rng=None):
     decoded = [r for r in executor.map(decode_one, batch_items) if r is not None]
     if not decoded:
         return None
@@ -81,6 +81,9 @@ def make_batch(executor, batch_items, cfg):
     lengths = np.zeros((n,), np.int32)
     tokens = np.full((n, cfg.max_tokens + 1), cfg.pad, np.int32)
     for row, (samples, ids) in enumerate(decoded):
+        if gain_rng is not None:
+            gain = float(10.0 ** (gain_rng.uniform(-12.0, 4.0) / 20.0))
+            samples = np.clip(samples * gain, -0.98, 0.98)
         wav[row, : len(samples)] = samples
         lengths[row] = len(samples)
         tokens[row, : len(ids)] = ids
@@ -110,6 +113,7 @@ def main():
     p.add_argument("--weight-decay", type=float, default=0.01)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=27)
+    p.add_argument("--gain-aug", action="store_true")
     args = p.parse_args()
 
     os.chdir("/root/asr")
@@ -180,17 +184,18 @@ def main():
     best_params = None
     t0 = time.time()
 
+    gain_rng = np.random.default_rng(args.seed + 1000) if args.gain_aug else None
     with ThreadPoolExecutor(max_workers=args.workers) as decode_pool, ThreadPoolExecutor(max_workers=1) as prefetch_pool:
         for epoch in range(args.epochs):
             order = rng.permutation(count)
             starts = list(range(0, steps_per_epoch * batch, batch))
             last = 0.0
-            fut = prefetch_pool.submit(make_batch, decode_pool, [train_items[i] for i in order[starts[0]:starts[0] + batch]], cfg)
+            fut = prefetch_pool.submit(make_batch, decode_pool, [train_items[i] for i in order[starts[0]:starts[0] + batch]], cfg, gain_rng)
             for idx_s, s in enumerate(starts):
                 batch_data = fut.result()
                 if idx_s + 1 < len(starts):
                     ns = starts[idx_s + 1]
-                    fut = prefetch_pool.submit(make_batch, decode_pool, [train_items[i] for i in order[ns:ns + batch]], cfg)
+                    fut = prefetch_pool.submit(make_batch, decode_pool, [train_items[i] for i in order[ns:ns + batch]], cfg, gain_rng)
                 if batch_data is None:
                     continue
                 params, opt_state, loss = train_step(params, opt_state, *batch_data)
