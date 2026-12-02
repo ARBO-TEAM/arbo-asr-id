@@ -76,9 +76,15 @@ class _ParsedNumber:
     end_idx: int
 
 
+def _is_ascii_digits(word: str) -> bool:
+    return word.isascii() and word.isdigit()
+
+
 def _parse_sub_thousand(words: list[str], idx: int) -> tuple[int, int] | None:
     if idx >= len(words):
         return None
+    if _is_ascii_digits(words[idx]):
+        return int(words[idx]), idx + 1
     if words[idx] == "nol":
         return 0, idx + 1
 
@@ -137,7 +143,10 @@ def _parse_fractional(words: list[str], idx: int) -> tuple[str, int] | None:
     if pos < len(words):
         cur = words[pos]
         nxt = words[pos + 1] if pos + 1 < len(words) else ""
-        if cur in ("sepuluh", "sebelas", "seratus") or nxt in ("belas", "puluh", "ratus"):
+        if _is_ascii_digits(cur):
+            parts.append(cur)
+            pos += 1
+        elif cur in ("sepuluh", "sebelas", "seratus") or nxt in ("belas", "puluh", "ratus"):
             sub = _parse_sub_thousand(words, pos)
             if sub is not None:
                 parts.append(str(sub[0]))
@@ -200,7 +209,7 @@ def _parse_number(words: list[str], idx: int) -> _ParsedNumber | None:
                 matched = True
 
     sub = _parse_sub_thousand(words, pos)
-    if sub is not None and not (matched and sub[0] == 0):
+    if sub is not None and not (matched and (sub[0] == 0 or sub[0] >= 1000)):
         total += Decimal(sub[0])
         pos = sub[1]
         matched = True
@@ -253,11 +262,23 @@ def _is_horizontal_space(token: str) -> bool:
     return bool(token) and token.isspace() and "\n" not in token and "\r" not in token
 
 
+def _parse_spoken_digits_before_persen(words: list[str], idx: int) -> tuple[int, int] | None:
+    pos = idx
+    digits: list[str] = []
+    while pos < len(words) and words[pos] in _DIGITS:
+        digits.append(str(_DIGITS[words[pos]]))
+        pos += 1
+    if 2 <= len(digits) <= 3 and pos < len(words) and words[pos] == "persen":
+        return int("".join(digits)), pos + 1
+    return None
+
+
 def _normalize_word_run(tokens: list[str], word_indices: list[int]) -> list[str]:
     words = [tokens[i].lower() for i in word_indices]
     out: list[str] = []
     w = 0
     n = len(words)
+    prev_unconverted_digit = False
 
     while w < n:
         parsed = _parse_number(words, w)
@@ -269,6 +290,7 @@ def _normalize_word_run(tokens: list[str], word_indices: list[int]) -> list[str]
             if next_word == "rupiah":
                 out.append(_format_rupiah(parsed))
                 w = end_w + 1
+                prev_unconverted_digit = False
                 if w < n:
                     out.append(tokens[word_indices[w - 1] + 1])
                 continue
@@ -276,28 +298,46 @@ def _normalize_word_run(tokens: list[str], word_indices: list[int]) -> list[str]
             if next_word == "persen":
                 out.append(f"{_format_number(parsed)}%")
                 w = end_w + 1
+                prev_unconverted_digit = False
                 if w < n:
                     out.append(tokens[word_indices[w - 1] + 1])
                 continue
+
+            if not prev_unconverted_digit:
+                spoken_persen = _parse_spoken_digits_before_persen(words, w)
+                if spoken_persen is not None:
+                    val, next_w = spoken_persen
+                    out.append(f"{val}%")
+                    w = next_w
+                    prev_unconverted_digit = False
+                    if w < n:
+                        out.append(tokens[word_indices[w - 1] + 1])
+                    continue
 
             unit_match = _match_unit(words, end_w)
             if unit_match is not None:
                 suffix, unit_end = unit_match
                 out.append(f"{_format_number(parsed)}{suffix}")
                 w = unit_end
+                prev_unconverted_digit = False
                 if w < n:
                     out.append(tokens[word_indices[w - 1] + 1])
                 continue
 
-            if next_word in _BEFORE_COUNTER_WORDS or prev_word in _AFTER_COUNTER_WORDS:
+            is_standalone_ascii_digits = end_w == w + 1 and _is_ascii_digits(words[w])
+            if not is_standalone_ascii_digits and (
+                next_word in _BEFORE_COUNTER_WORDS or prev_word in _AFTER_COUNTER_WORDS
+            ):
                 out.append(_format_number(parsed))
                 w = end_w
+                prev_unconverted_digit = False
                 if w < n:
                     out.append(tokens[word_indices[w - 1] + 1])
                 continue
 
         raw_word = tokens[word_indices[w]]
         out.append(_ACRONYMS.get(words[w], raw_word))
+        prev_unconverted_digit = words[w] in _DIGITS
         w += 1
         if w < n:
             out.append(tokens[word_indices[w - 1] + 1])

@@ -125,10 +125,59 @@ class PostprocessIdTest(unittest.TestCase):
             "belas kasihan dan tanda koma dipakai dalam kalimat",
             "kami buka setiap hari kecuali hari libur nasional",
             "dua orang datang membawa satu tas besar",
+            "tahun 1945",
+            "jam 8 malam",
+            "jam 08 malam",
+            "Rp 15.500",
+            "nomor 007",
+            "beli 2 pcs",
+            "ada 50 ribu orang",
         ]
         for sentence in unchanged_sentences:
             with self.subTest(sentence=sentence):
                 self.assertEqual(normalize_id_itn(sentence), sentence)
+
+    def test_mixed_digit_and_indonesian_words(self):
+        cases = [
+            ("50 ribu rupiah", "Rp 50.000"),
+            ("2 juta lima ratus ribu rupiah", "Rp 2.500.000"),
+            ("150 juta rupiah", "Rp 150.000.000"),
+            ("1 koma 5 juta rupiah", "Rp 1.500.000"),
+            ("2 juta 500 ribu rupiah", "Rp 2.500.000"),
+            ("15 ribu 500 rupiah", "Rp 15.500"),
+            ("15000 rupiah", "Rp 15.000"),
+            ("12 koma 5 persen", "12,5%"),
+            ("0 koma 05 persen", "0,05%"),
+            ("0 koma nol 5 persen", "0,05%"),
+            ("40 juta koma sembilan sembilan persen", "40000000,99%"),
+            ("250 mililiter", "250ml"),
+            ("500 gram", "500gr"),
+            ("20 persen", "20%"),
+            ("5 kilogram", "5kg"),
+            ("20 centimeter", "20cm"),
+            ("1 koma 5 liter", "1,5L"),
+            ("beli 2 ribu pcs", "beli 2000 pcs"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_id_itn(raw), expected)
+
+    def test_spoken_consecutive_digits_before_persen(self):
+        cases = [
+            ("sembilan sembilan persen", "99%"),
+            ("lima nol persen", "50%"),
+            ("satu nol nol persen", "100%"),
+            ("diskon sembilan sembilan persen", "diskon 99%"),
+            ("minimal lima nol persen", "minimal 50%"),
+            ("empat puluh juta koma sembilan sembilan persen", "40000000,99%"),
+            ("satu dua ratus persen", "satu 200%"),
+            ("dua puluh lima persen", "25%"),
+            ("satu dua tiga empat persen", "satu dua tiga 4%"),
+            ("minimal satu nol nol persen", "minimal 100%"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_id_itn(raw), expected)
 
     def test_cli_output(self):
         proc = subprocess.run(
