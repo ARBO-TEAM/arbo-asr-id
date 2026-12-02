@@ -21,7 +21,7 @@ All runtime metrics were measured through the compiled `.cact` C++ engine on CPU
 | Exp 3 (`whistle-id-exp3-fullft`) | 16.7h, Full-FT 55.15M, lr 1e-4, best ep4 | 48.80% / 14.71% | 44.21% / 13.18% | 64.00% | 58.72% |
 | Option A (`whistle-id-optA-67h`) | 66.7h (50h LEMAS + 16.7h CV27/FLEURS), Full-FT, best ep2 | 33.10% / 10.37% | 31.21% / 10.52% | 61.43% | 57.25% |
 | Option B (`whistle-id-optB-200h`) | 200h LEMAS (A100, resumed from Opt A), Full-FT, 2 ep | 30.44% / **9.35%** | 27.67% / 10.42% | 60.20% | 56.88% (raw) / **23.34%** + ITN (CER **9.99%**) |
-| **v1 Polish (`whistle-id-v1-polish`)** | **Multi-domain polish (LEMAS + CV27 + FLEURS + EN anchor), lr 3e-5, best ep1** | **30.18% / 9.44%** | **26.46% / 9.38%** | **59.95%** | **54.30%** (raw) / 27.27% + ITN (**VO 21.47%**) |
+| **v1 Polish (`whistle-id-v1-polish`)** | **Multi-domain + numeric polish (LEMAS + CV27 + FLEURS + EN + numeric focus), lr 3e-5 -> 1.5e-5** | **29.92% / 9.47%** | **26.09% / 8.96%** | 60.81% | **54.30%** (raw) / 27.27% + ITN (**VO 21.47%**) |
 
 > Note on UMKM TTS (50) WER: Reference transcripts use written symbols (`Rp 15.500`, `500gr`, `20%`) while the audio speaks full Indonesian words (`lima belas ribu lima ratus rupiah`, `lima ratus gram`, `dua puluh persen`). Spoken-word accuracy on cashier and pricing prompts is substantially higher than raw written-form WER reflects.
 

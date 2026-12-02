@@ -32,10 +32,10 @@ model-index:
       split: validation
     metrics:
     - type: wer
-      value: 26.46
+      value: 26.09
       name: WER (v1-polish)
     - type: cer
-      value: 9.38
+      value: 8.96
       name: CER (v1-polish)
   - task:
       type: automatic-speech-recognition
@@ -45,10 +45,10 @@ model-index:
       split: dev
     metrics:
     - type: wer
-      value: 30.18
+      value: 29.92
       name: WER (v1-polish)
     - type: cer
-      value: 9.44
+      value: 9.47
       name: CER (v1-polish)
 ---
 
