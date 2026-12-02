@@ -1,4 +1,4 @@
-# Whistle Indonesian ASR
+# ARBO ASR ID (Cactus Whistle Indonesian)
 
 Indonesian-first adaptation of [Cactus-Compute/whistle](https://huggingface.co/Cactus-Compute/whistle), an ultra-lightweight (~29 MB W4A8 quantized) on-device speech recognition model designed for low-latency CPU and edge inference.
 
