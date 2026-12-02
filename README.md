@@ -3,6 +3,7 @@
 Indonesian-first adaptation of [Cactus-Compute/whistle](https://huggingface.co/Cactus-Compute/whistle), an ultra-lightweight (~29 MB W4A8 quantized) on-device speech recognition model designed for low-latency CPU and edge inference.
 
 **Live Browser Demo (100% Client-Side WebAssembly, 0% Server Cost)**: https://arbo-team.github.io/arbo-asr-id-demo/
+**Pretrained Weights (Hugging Face)**: https://huggingface.co/arbo-team/arbo-asr-id
 
 ## Highlights
 
