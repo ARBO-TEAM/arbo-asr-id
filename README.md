@@ -18,7 +18,8 @@ All runtime metrics were measured through the compiled `.cact` C++ engine on CPU
 | Exp 1 (`whistle-id-exp1-r64`) | 16.7h (CV27 + FLEURS), LoRA r64, lr 5e-4, 6 ep | 46.62% / 15.11% | 40.72% / 13.98% | 62.65% | 60.07% |
 | Exp 3 (`whistle-id-exp3-fullft`) | 16.7h, Full-FT 55.15M, lr 1e-4, best ep4 | 48.80% / 14.71% | 44.21% / 13.18% | 64.00% | 58.72% |
 | Option A (`whistle-id-optA-67h`) | 66.7h (50h LEMAS + 16.7h CV27/FLEURS), Full-FT, best ep2 | 33.10% / 10.37% | 31.21% / 10.52% | 61.43% | 57.25% |
-| **Option B (`whistle-id-optB-200h`)** | **200h LEMAS (A100, resumed from Opt A), Full-FT, 2 ep** | **30.44% / 9.35%** | **27.67% / 10.42%** | **60.20%** | **56.88%** |
+| Option B (`whistle-id-optB-200h`) | 200h LEMAS (A100, resumed from Opt A), Full-FT, 2 ep | 30.44% / **9.35%** | 27.67% / 10.42% | 60.20% | 56.88% (raw) / **23.34%** + ITN (CER **9.99%**) |
+| **v1 Polish (`whistle-id-v1-polish`)** | **Multi-domain polish (LEMAS + CV27 + FLEURS + EN anchor), lr 3e-5, best ep1** | **30.18% / 9.44%** | **26.46% / 9.38%** | **59.95%** | **54.30%** (raw) / 27.27% + ITN (**VO 21.47%**) |
 
 > Note on UMKM TTS (50) WER: Reference transcripts use written symbols (`Rp 15.500`, `500gr`, `20%`) while the audio speaks full Indonesian words (`lima belas ribu lima ratus rupiah`, `lima ratus gram`, `dua puluh persen`). Spoken-word accuracy on cashier and pricing prompts is substantially higher than raw written-form WER reflects.
 
@@ -35,12 +36,13 @@ Transcribe an Indonesian WAV file on CPU, optionally passing domain keywords fro
 ```python
 from pathlib import Path
 from cactus.agent.whistle import Whistle
+from scripts.postprocess_id import normalize_id_itn
 
 model = Whistle(weights="whistle-id-optB-200h.cact")
 keywords = [k.strip() for k in Path("configs/umkm_keywords.txt").read_text(encoding="utf-8").splitlines() if k.strip()]
 
 result = model.transcribe("sample.wav", language="id", keywords=keywords)
-print(result["text"])
+print(normalize_id_itn(result["text"]))
 print(f"TTFT: {result['ttft_ms']} ms | Speed: {result['decode_tps']} tok/s")
 ```
 
@@ -83,7 +85,8 @@ python scripts/evaluate.py path/to/predictions.jsonl --cer
 
 ## Repository Layout
 
-- `scripts/`: Data preparation, streaming full fine-tuning (`train_whistle_streaming.py`), transcription (`transcribe.py`), and WER/CER evaluation (`evaluate.py`).
+- `scripts/`: Data preparation, streaming full fine-tuning (`train_whistle_streaming.py`), Indonesian ITN post-processing (`postprocess_id.py`), transcription (`transcribe.py`), and WER/CER evaluation (`evaluate.py`).
+- `web_demo/`: Zero-dependency LAN web demo (`server.py`, `index.html`) supporting browser microphone recording, audio file upload, ITN toggle, and live UMKM keyword biasing on CPU mini PCs.
 - `configs/`: Runtime keyword lists (`umkm_keywords.txt`) for Aho-Corasick domain biasing.
 - `docs/`: Architecture plan ([docs/PLAN.md](docs/PLAN.md)), Indonesian-first strategy ([docs/INDONESIAN_FIRST.md](docs/INDONESIAN_FIRST.md)), dataset notes ([docs/DATASETS.md](docs/DATASETS.md)), and experiment logs ([docs/TRAINING_RESULTS.md](docs/TRAINING_RESULTS.md)).
 - `tests/`: Unit tests for corpus scoring and speaker-disjoint manifest preparation.
