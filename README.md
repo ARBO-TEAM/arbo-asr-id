@@ -25,7 +25,8 @@ All runtime metrics were measured through the compiled `.cact` C++ engine on CPU
 | v1 Polish (`whistle-id-v1-polish`) | Multi-domain + numeric polish (LEMAS + CV27 + FLEURS + EN + numeric focus), lr 3e-5 -> 1.5e-5 | 29.92% / 9.47% | 26.09% / 8.78% | 60.81% | 54.30% (raw) / 27.27% + ITN (VO 21.47%) |
 | v2 Accent (`whistle-id-v2-accent`) | 113.5k clips (120h LEMAS + Shunya Labs + TITML-IDN + FLEURS ID + EN anchor) + gain aug (-12..+4 dB), A100 Full-FT | 28.35% / 9.14% | 24.99% / 8.61% | — | EN Val 200: 8.74% / 3.88% |
 | v3 Scale (`whistle-id-v3-scale`) | 212.3k clips (200h fresh LEMAS id001+id002 incl. <3s + CV22 train/other + Shunya x2 + TITML x2 + FLEURS x3 + 2.6k EN), A100 Batch 48 | 22.90% / 7.70% | 22.20% / 7.52% | — | EN Val 200: 8.42% / 3.78% |
-| **v4 Distill (`whistle-id-v4-distill`)** | **258.5k clips (365h/ep incl. 24h YODAS2 id000 pseudo-labeled by `large-v3-turbo` x2 + CV22 + LEMAS + codec/noise aug), A100 Batch 48** | **21.98% / 7.43%** | **21.51% / 7.46%** | — | **New champion (EN Val 200: 8.39% / 3.77%)** |
+| v4 Distill (`whistle-id-v4-distill`) | 258.5k clips (365h/ep incl. 24h YODAS2 id000 pseudo-labeled by `large-v3-turbo` x2 + CV22 + LEMAS + codec/noise aug), A100 Batch 48 | **21.98% / 7.43%** | **21.51% / 7.46%** | — | EN Val 200: 8.39% / 3.77% |
+| **v5 GS2 (`whistle-id-v5-gs2`)** | **50/50 fp32 soup of v4-distill + v5-from-v4 (105.3k clips: 53.6k GigaSpeech 2 ID `train_refined` + 27.3k CV22/TITML/FLEURS + 24.5k LibriSpeech EN + ID number-to-words norm + codec/noise aug), L4 Batch 24** | **22.20% / 7.43%** | **22.01% / 8.27%** | — | **Recommended all-rounder (EN Val 200: 6.89% / 3.06%)** |
 
 > Note on UMKM TTS (50) WER: Reference transcripts use written symbols (`Rp 15.500`, `500gr`, `20%`) while the audio speaks full Indonesian words (`lima belas ribu lima ratus rupiah`, `lima ratus gram`, `dua puluh persen`). Spoken-word accuracy on cashier and pricing prompts is substantially higher than raw written-form WER reflects.
 
