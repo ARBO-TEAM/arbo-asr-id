@@ -28,6 +28,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from scripts.postprocess_id import normalize_id_itn
+from scripts.vad_trim import trim_silence_wav_bytes
 
 
 @dataclass(frozen=True)
@@ -149,20 +150,33 @@ def _normalize_wav_rms(wav_bytes: bytes) -> bytes:
 
 
 def run_transcription(state: ServerState, req: TranscribeRequest) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    wav_bytes, has_speech = trim_silence_wav_bytes(req.wav_bytes)
+    if not has_speech:
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return {
+            "raw_text": "",
+            "text": "",
+            "language": req.language or "",
+            "ttft_ms": 0.0,
+            "decode_tps": 0.0,
+            "elapsed_ms": round(elapsed_ms, 1),
+        }
+
     tmp_path: str | None = None
     try:
-        wav_bytes = _normalize_wav_rms(req.wav_bytes)
+        wav_bytes = _normalize_wav_rms(wav_bytes)
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             tmp.write(wav_bytes)
             tmp_path = tmp.name
 
-        t0 = time.perf_counter()
+        t_infer = time.perf_counter()
         result = state.model.transcribe(
             tmp_path,
             language=req.language,
             keywords=req.keywords,
         )
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        elapsed_ms = (time.perf_counter() - t_infer) * 1000.0
     finally:
         if tmp_path is not None:
             try:
