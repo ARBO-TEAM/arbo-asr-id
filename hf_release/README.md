@@ -64,7 +64,9 @@ model-index:
 
 | File | Description | CV27 Dev (350) WER / CER | FLEURS Val (350) WER / CER | UMKM TTS (50) + Keywords + ITN WER / CER |
 | --- | --- | --- | --- | --- |
-| `whistle-id-v5-gs2.cact` | **Recommended all-rounder (v5).** 50/50 fp32 weight soup of v4-distill + v5-from-v4 trained on 105.3k clips (53.6k GigaSpeech 2 ID `train_refined`, 27.3k Clean ID, 24.5k LibriSpeech EN) with Indonesian spoken-number normalization and codec/noise augmentation. Best English, spontaneous Indonesian, and spoken numbers. | **22.20% / 7.43%** | 22.01% / 8.27% | — (EN Val: **6.89% / 3.06%**) |
+| `whistle-id-v6-soup50.cact` | **Recommended balanced champion (v6).** 50/50 fp32 weight soup of `v4-distill` + `v6`. Best all-round Indonesian + English balance: **19.50% WER** on Jetson Common Voice test (beating v4 & v5), **17.62%** on GigaSpeech 2 dev, and **6.92% / 3.05%** on EN Val 200. | 22.46% / 7.46% | **21.91% / 8.19%** | — (EN Val: **6.92% / 3.05%**) |
+| `whistle-id-v6.cact` | **Best conversational & English model (v6).** Resumed from `v5-gs2` on 105.5k clips (GigaSpeech 2 shards 0..7 + Clean ID + LibriSpeech EN + short-clip silence padding + pure-silence negatives) with speed perturbation (0.9x–1.2x) and SNR 5–22 dB aug. Achieves **16.33%** on Jetson GigaSpeech 2 dev. | 22.85% / 7.71% | 22.64% / 8.66% | — (EN Val: **6.56% / 2.88%**) |
+| `whistle-id-v5-gs2.cact` | Previous v5 balanced soup (`v4-distill` + `v5-from-v4`) on 105.3k clips (GigaSpeech 2 `train_refined`, Clean ID, LibriSpeech EN). | 22.20% / 7.43% | 22.01% / 8.27% | — (EN Val: 6.89% / 3.06%) |
 | `whistle-id-v4-distill.cact` | Previous v4 model. Resumed from v3-scale on 258.5k clips (365h/ep including YODAS2 id000 pseudo-labeled by `whisper-large-v3-turbo`, CV22, LEMAS, Shunya, TITML-IDN, FLEURS) with telephone/mu-law/noise augmentation. | **21.98% / 7.43%** | **21.51% / 7.46%** | — (EN Val: 8.39% / 3.77%) |
 | `whistle-id-v3-scale.cact` | Previous v3 model. Resumed from v2-accent on 212.3k clips (200h fresh LEMAS id001+id002 incl. <3s + Common Voice 22 ID + Shunya + TITML-IDN + FLEURS ID + EN anchor). | 22.90% / 7.70% | 22.20% / 7.52% | — (EN Val: 8.42% / 3.78%) |
 | `whistle-id-v2-accent.cact` | Previous v2 model. Resumed from v1-polish on 113.5k multi-speaker clips (120h LEMAS + Shunya Labs + TITML-IDN + FLEURS ID + EN anchor) with gain augmentation. | 28.35% / 9.14% | 24.99% / 8.61% | — |
@@ -87,7 +89,7 @@ Run offline Indonesian transcription on CPU:
 ```python
 from cactus.agent.whistle import Whistle
 
-model = Whistle(weights="whistle-id-v5-gs2.cact")
+model = Whistle(weights="whistle-id-v6-soup50.cact")
 result = model.transcribe("sample.wav", language="id")
 print(result["text"])
 print(f"TTFT: {result['ttft_ms']} ms | Speed: {result['decode_tps']} tok/s")
@@ -99,7 +101,7 @@ With optional runtime keyword biasing for Indonesian–English UMKM terms:
 from pathlib import Path
 from cactus.agent.whistle import Whistle
 
-model = Whistle(weights="whistle-id-v5-gs2.cact")
+model = Whistle(weights="whistle-id-v6-soup50.cact")
 keywords = [k.strip() for k in Path("umkm_keywords.txt").read_text(encoding="utf-8").splitlines() if k.strip()]
 
 result = model.transcribe("sample.wav", language="id", keywords=keywords)

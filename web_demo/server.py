@@ -151,7 +151,7 @@ def _normalize_wav_rms(wav_bytes: bytes) -> bytes:
 
 def run_transcription(state: ServerState, req: TranscribeRequest) -> dict[str, Any]:
     t0 = time.perf_counter()
-    wav_bytes, has_speech = trim_silence_wav_bytes(req.wav_bytes)
+    _, has_speech = trim_silence_wav_bytes(req.wav_bytes)
     if not has_speech:
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         return {
@@ -165,7 +165,7 @@ def run_transcription(state: ServerState, req: TranscribeRequest) -> dict[str, A
 
     tmp_path: str | None = None
     try:
-        wav_bytes = _normalize_wav_rms(wav_bytes)
+        wav_bytes = _normalize_wav_rms(req.wav_bytes)
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             tmp.write(wav_bytes)
             tmp_path = tmp.name

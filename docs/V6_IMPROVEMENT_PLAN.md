@@ -161,3 +161,22 @@ After exporting `whistle-id-v6.cact`, run two passes on the exact same 6 splits 
    - `gigaspeech_test` WER `< 58.0%`
    - `librispeech_test` WER `<= 6.0%`
    - RTF `<= 0.032` across all 6 splits
+
+---
+
+## 6. Actual v6 Jetson Benchmark Results (5 Dec 2026)
+
+Measured on NVIDIA Jetson Orin Nano (`cactus-compute==4.3.1`, 100 samples per split, `braillify-daemon.service` stopped during runs). Raw JSON receipts are saved in `data/results/jetson_orin_nano/`.
+
+| Model & Mode | GigaSpeech 2 dev (id) | GigaSpeech 2 test (id) | Common Voice dev (id) | Common Voice test (id) | LibriSpeech val (en) | LibriSpeech test (en) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `whistle-id-v6.cact` (raw) | **16.33%** (0.029) | **63.90%** (0.027) | 23.69% (0.024) | 23.50% (0.021) | **4.43%** (0.022) | **6.68%** (0.021) |
+| `whistle-id-v6.cact` (`vad_trim.py`) | **15.75%** (0.033) | 67.69% (0.030) | 22.98% (0.027) | 23.50% (0.023) | **4.31%** (0.026) | 6.63% (0.025) |
+| `whistle-id-v6-soup50.cact` (raw) | 17.62% (0.029) | 65.07% (0.027) | **22.86%** (0.024) | **19.50%** (0.020) | 5.02% (0.023) | 6.74% (0.021) |
+| `whistle-id-v6-soup50.cact` (`vad_trim.py`) | 17.04% (0.033) | 66.52% (0.030) | 23.45% (0.027) | 21.17% (0.023) | 4.67% (0.026) | 7.11% (0.025) |
+
+### Key Conclusions from v6 Evaluation
+
+- **`whistle-id-v6-soup50` (raw) is the best balanced checkpoint:** achieves **19.50%** on `commonvoice_test` (48/100 exact match, insertions down from 31 in `v5-from-v4` to 19, beating `v4-distill`'s 19.67%) while keeping `gigaspeech_dev` at **17.62%**.
+- **`whistle-id-v6` (raw) leads GigaSpeech 2:** reaches **16.33%** on `gigaspeech_dev` and **63.90%** on `gigaspeech_test` (deletions 126 vs 129 in `v5-from-v4`), and **15.75%** on `gigaspeech_dev` when paired with `vad_trim.py`.
+- **`scripts/vad_trim.py` (energy RMS gate) is too aggressive on noisy/quiet speech:** on `gigaspeech_test`, it skipped 2 quiet utterances completely and raised deletions from 126 to 160 (`63.90% -> 67.69%` on `v6`), and degraded `v6-soup50` on `commonvoice_test` (`19.50% -> 21.17%`). Next iteration should replace the RMS threshold gate with neural Silero VAD.
